@@ -100,73 +100,152 @@ def run_ai_teaching_assistant():
 
 #MATH MASTERMIND  
 def run_math_mastermind():
-    st.title("Math Mastermind")
-    st.write("**Your Expert Mathematical Problem Solver** From basic arithmetic to advanced calculus, I'll solve any math problem with detailed step-by-step explanations!")
-    
+    st.title("🧮 Math Mastermind")
+    st.write("**Your Expert Mathematical Problem Solver** - From basic arithmetic to advanced calculus, I'll solve any math problem with detailed step-by-step explanations!")
     if "history_mm" not in st.session_state:
         st.session_state.history_mm = []
+        
     if "input_key_mm" not in st.session_state:
         st.session_state.input_key_mm = 0
-        col_clear, col_export = st.columns ([1, 2])
-    
+
+    col_clear, col_export = st.columns([1, 2])
     with col_clear:
-        if st.button("Clear Conversation", key="clear_mm"):
+        if st.button("🧹 Clear Conversation", key="clear_mm"):
             st.session_state.history_mm = []
-            st.experimental_rerun()
+            st.rerun()
 
     with col_export:
-        if st.session_state.history_ata:
+        if st.session_state.history_mm:
             export_text = ""
-            for idx, qa in enumerate(st.session_state.history_ata, start=1):
-                export_text += "Q{idx}: {qa['question']}\n"
-                export_text += "A(idx}: {qa['answer']}\n\n"
-                bio = io.BytesIO()
-                bio.write(export_text.encode("utf-8"))
-                bio.seek(0)
-                st.download_button(
-                    label = "Export Chat History",
-                    data=bio,
-                    file_name="AI_Teaching Assistant_Conversation.txt",
-                    mime="text/plain",)
-                
-    with st.form(key="math_form", clear_on_submit=True):
-        user_input = st.text_area(
-            "Enter your math problem here:",
-            height=100,
-            placeholder="Example: Solve x² + 5x + 6 = 0 or Find the integral of 2x + 3",
+            for idx, qa in enumerate(st.session_state.history_mm, start=1):
+                export_text += f"Q{idx}: {qa['question']}\n"
+                export_text += f"A{idx}: {qa['answer']}\n\n"
+            bio = io.BytesIO()
+            bio.write(export_text.encode("utf-8"))
+            bio.seek(0)
+            st.download_button(
+                label="📥 Export Math Solutions",
+                data=bio,
+                file_name="Math_Mastermind_Solutions.txt",
+                mime="text/plain",)
             
-            key=f"user_input_{st.session_state.input_key_mm}")
+    with st.form(key="math_form", clear_on_submit=True):
+        user_input = st.text_area("" \
+        "🔢 Enter your math problem here:", 
+        height=100,
+        placeholder="Example: Solve x² + 5x + 6 = 0 or Find the integral of 2x + 3",
+        key=f"user_input_{st.session_state.input_key_mm}")
         
-        coll, col2 = st.columns([3, 1])
-        with coll:
-            submitted = st.form_submit_button("Solve Problem", use_container_width=True)
-        
+        col1, col2 = st.columns([3, 1])
+        with col1:
+            submitted = st.form_submit_button("🧮 Solve Problem", use_container_width=True)
+
         with col2:
             difficulty = st.selectbox("Level", ["Basic", "Intermediate", "Advanced"], index=1)
-
+            
         if submitted and user_input.strip():
-            enhanced_prompt = f"[[Difficulty Level]] {user_input.strip()}"
+            enhanced_prompt = f"[{difficulty} Level] {user_input.strip()}"
+            
             with st.spinner("🔍 Analyzing and solving your math problem..."):
                 response = generate_math_response(enhanced_prompt)
             st.session_state.history_mm.insert(0, {
-             "question": user_input.strip(),
-            "answer": response,
-            "difficulty": difficulty
-               })
+                "question": user_input.strip(),
+                "answer": response,
+                "difficulty": difficulty})
             st.session_state.input_key_mm += 1
-            st.experimental_rerun()
+            st.rerun()
+
         elif submitted and not user_input.strip():
             st.warning("⚠️ Please enter a math problem before clicking Solve Problem.")
-
+            
     if st.session_state.history_mm:
-        st.markdown("## 📜 Solution History (Latest First)")
+        st.markdown("### 📋 Solution History (Latest First)")
+        
         for idx, qa in enumerate(st.session_state.history_mm):
             question_num = len(st.session_state.history_mm) - idx
-            difficulty_badge = f"[{qa.get('difficulty', 'N/A')}]"
+            difficulty_badge = f"[{qa.get('difficulty','N/A')}]"
             st.markdown(f"**Problem {question_num} {difficulty_badge}:** {qa['question']}")
             st.markdown(f"**Solution {question_num}:**\n{qa['answer']}")
  #SAFE AI IMAGE GENERATOR 
+def run_safe_ai_image_generator():
+    st.title("🖼️ Safe AI Image Generator")
+    st.write("Enter a description to generate a safe and responsible AI image using Gemini 2.0 Flash.")
 
+    def is_prompt_safe(prompt: str) -> bool:
+        forbidden_keywords = [
+            "violence", "weapon", "gun", "blood", "nude", "porn", "drugs", "hate", "racism", "sex",
+            "terror", "bomb", "abuse", "kill", "death", "suicide", "self-harm", "hate speech"
+        ]
+        pattern = re.compile("|".join(forbidden_keywords), re.IGNORECASE)
+        return not bool(pattern.search(prompt))
+
+    def generate_image(prompt: str):
+        if not is_prompt_safe(prompt):
+            return None, "⚠️ Your prompt contains restricted or unsafe content. Please modify and try again."
+        try:
+            model = "gemini-2.0-flash-preview-image-generation"
+            contents = [types.Content(role="user", parts=[types.Part.from_text(text=prompt)])]
+            config_params = types.GenerateContentConfig(
+                response_modalities=["IMAGE", "TEXT"],
+                response_mime_type="text/plain"
+            )
+
+            for chunk in client.models.generate_content_stream(
+                model=model,
+                contents=contents,
+                config=config_params,
+            ):
+                if (chunk.candidates is None or
+                    chunk.candidates[0].content is None or
+                    chunk.candidates[0].content.parts is None):
+                    continue
+
+                if (chunk.candidates[0].content.parts[0].inline_data and
+                    chunk.candidates[0].content.parts[0].inline_data.data):
+                    inline_data = chunk.candidates[0].content.parts[0].inline_data
+                    data_buffer = inline_data.data
+                    image = Image.open(BytesIO(data_buffer))
+                    return image, None
+
+                elif chunk.text:
+                    continue
+            return None, "No image was generated in response"
+        except Exception as e:
+            return None, f"Error during image generation: {str(e)}"
+
+    with st.form(key="image_gen_form"):
+        prompt = st.text_area(
+            "Image Description",
+            height=120,
+            placeholder="Describe the image you want to generate... Be specific for better results!"
+        )
+        submit = st.form_submit_button("Generate Image")
+
+        if submit:
+            if not prompt.strip():
+                st.warning("⚠️ Please enter an image description.")
+            else:
+                with st.spinner("Generating image... This may take a few moments."):
+                    image, error = generate_image(prompt.strip())
+                if error:
+                    st.error(error)
+                elif image:
+                    st.image(image, caption="Generated Image", use_container_width=True)
+                    st.session_state.generated_image = image
+                else:
+                    st.error("Failed to generate image. Please try again with a different prompt.")
+
+    if "generated_image" in st.session_state and st.session_state.generated_image:
+        buf = BytesIO()
+        st.session_state.generated_image.save(buf, format="PNG")
+        byte_im = buf.getvalue()
+        st.download_button(
+            label="⬇️ Download Generated Image",
+            data=byte_im,
+            file_name="ai_generated_image.png",
+            mime="image/png",
+            help="Click to download the generated image"
+        )
  #COMMON API GEMINI CALLS
 
 def generate_response(prompt, temperature = 0.3):
@@ -206,21 +285,21 @@ def generate_math_response(prompt, temperature=0.1):
         - Example: "A train travels 300 miles in 4 hours. How fast was it going?"
         """)
 
-    if 'history' not in st.session_state:
-        st.session_state.history = []
-    if 'input_key' not in st.session_state:
-        st.session_state.input_key = 0
+    if 'history_mm' not in st.session_state:
+        st.session_state.history_mm = []
+    if 'input_key_mm' not in st.session_state:
+        st.session_state.input_key_mm = 0
 
     col_clear, col_export = st.columns([1, 2])
     with col_clear:
-        if st.button("🗑️ Clear Conversation"):
-            st.session_state.history = []
+        if st.button("🗑️ Clear Conversation", key="clear_mm"):
+            st.session_state.history_mm = ""
             st.rerun()
     
     with col_export:
-        if st.session_state.history:
+        if st.session_state.history_mm:
             export_text = ""
-            for idx, qa in enumerate(st.session_state.history, start=1):
+            for idx, qa in enumerate(st.session_state.history_mm, start=1):
                 export_text += f"Q{idx}: {qa['question']}\n"
                 export_text += f"A{idx}: {qa['answer']}\n\n"
 
@@ -240,7 +319,7 @@ def generate_math_response(prompt, temperature=0.1):
         "✍️ Enter your math problem here:",
         height=100,
         placeholder="Example: Solve x² + 5x + 6 = 0 or Find the integral of 2x + 3",
-        key=f"user_input_{st.session_state.input_key}"
+        key=f"user_input_{st.session_state.input_key_mm}"
     )
         
         col1, col2 = st.columns([3, 1])
@@ -256,21 +335,21 @@ def generate_math_response(prompt, temperature=0.1):
                 response = generate_response(enhanced_prompt)
 
         
-            st.session_state.history.insert(0, {
+            st.session_state.history_mm.insert(0, {
             "question": user_input.strip(),
             "answer": response,
             "difficulty": difficulty
             })
 
         
-            st.session_state.input_key += 1
+            st.session_state.input_key_mm += 1
             st.rerun()
         
         elif submitted and not user_input.strip():
             st.warning("⚠️ Please enter a math problem before clicking Solve Problem.")
 
 
-    if st.session_state.history:
+    if st.session_state.history_mm:
         st.markdown("## 📝 Solution History (Latest First)")
         st.markdown("""
                     <style>
@@ -313,18 +392,16 @@ def generate_math_response(prompt, temperature=0.1):
                     </style>
                     """, unsafe_allow_html = True,)
 
-        history_html = '<div class="history-box">'
-        total_questions = len(st.session_state.history)
-        for idx, qa in enumerate(st.session_state.history):
-            question_num = total_questions - idx
-            difficulty_badge = f'<span class="difficulty">{qa.get("difficulty", "N/A")}</span>' if "difficulty" in qa else ""
-            
-            history_html += f'<div class="question">Problem {question_num}: {qa["question"]}{difficulty_badge}</div>'
-            history_html += f'<div class="answer">Solution {question_num}: {qa["answer"]}</div>'
-        history_html += '</div>'
-        st.markdown(history_html, unsafe_allow_html=True)
+    if st.session_state.history_mm:
+        st.markdown("### 📋 Solution History (Latest First)")
+        for idx, qa in enumerate(st.session_state.history_mm):
+            question_num = len(st.session_state.history_mm) - idx
+            difficulty_badge = f"[{qa.get('difficulty','N/A')}]"
+        st.markdown(f"**Problem {question_num} {difficulty_badge}:** {qa['question']}")
+        st.markdown(f"**Solution {question_num}:**\n{qa['answer']}")
 
-    
+
+
 #MAIN APP
 
 def main():
